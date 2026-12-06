@@ -1,0 +1,214 @@
+using UnityEngine; 
+using UnityEngine.SceneManagement; 
+using UnityEngine.XR.ARFoundation; 
+using UnityEngine.XR.ARSubsystems; 
+using TMPro; 
+using System.Collections.Generic; 
+
+public class GameManager : MonoBehaviour 
+{
+    [Header("AR")] 
+    [SerializeField] private ARTrackedImageManager trackedImageManager; 
+
+    [Header("Panels")] 
+    [SerializeField] private GameObject scanHintPanel; // "point your camera" hint
+    [SerializeField] private GameObject startPanel; // how-to and Start button
+    [SerializeField] private GameObject topBar; // receipt, timer and score
+    [SerializeField] private GameObject bottomBar; // ingredient, Clear and Serve buttons
+    [SerializeField] private GameObject feedbackPopup; // correct / wrong popup
+    [SerializeField] private GameObject endPanel; // time's up screen
+
+    [Header("Texts")] 
+    [SerializeField] private TMP_Text orderText; // receipt text
+    [SerializeField] private TMP_Text timerText; // timer text
+    [SerializeField] private TMP_Text scoreText; // score text
+    [SerializeField] private TMP_Text feedbackText; // popup text
+    [SerializeField] private TMP_Text finalScoreText; // score on end screen
+
+    [Header("Game Settings")] 
+    [SerializeField] private string[] ingredientNames = { "Mango", "Sago", "Pomelo", "Shaved Ice" }; // same order as Bowl children
+    [SerializeField] private int orderSize = 3; // ingredients per order
+    [SerializeField] private int pointsPerOrder = 10; // points for a correct order
+    [SerializeField] private float roundTime = 60f; // round length in seconds
+    [SerializeField] private float feedbackTime = 1f; // how long the popup stays
+    [SerializeField] private string startSceneName = "StartScene"; // scene for the Home button
+
+    private List<int> currentOrder = new List<int>(); // ingredients the order wants
+    private List<int> bowlContents = new List<int>(); // ingredients in the bowl
+    private GameObject bowl; // the bowl inside the spawned prefab
+    private int score = 0; // player's score
+    private float timeLeft = 0f; // time left in the round
+    private bool playing = false; // true while the round is running
+    private bool gameOver = false; // true after time runs out
+    private bool imageFound = false; // true while the picture is tracked
+
+    private void OnEnable() // runs when this object turns on
+    {
+        trackedImageManager.trackablesChanged.AddListener(OnImagesChanged); // listen for image found / lost
+    }
+
+    private void OnDisable() // runs when this object turns off
+    {
+        trackedImageManager.trackablesChanged.RemoveListener(OnImagesChanged); // stop listening
+    }
+
+    private void Start() // runs once when the scene opens
+    {
+        scanHintPanel.SetActive(true); // show the scan hint first
+        startPanel.SetActive(false); // hide start panel until image is found
+        topBar.SetActive(false); // hide top bar
+        bottomBar.SetActive(false); // hide bottom bar
+        feedbackPopup.SetActive(false); // hide popup
+        endPanel.SetActive(false); // hide end screen
+    }
+
+    private void OnImagesChanged(ARTrackablesChangedEventArgs<ARTrackedImage> args) // called when images change
+    {
+        foreach (ARTrackedImage image in args.added) CheckImage(image); // new image seen
+        foreach (ARTrackedImage image in args.updated) CheckImage(image); // image moved or lost view
+        if (args.removed.Count > 0) // image removed completely
+        {
+            imageFound = false; // no longer tracked
+            UpdateScanUI(); // refresh the hint
+        }
+    }
+
+    private void CheckImage(ARTrackedImage image) // checks if the image is being tracked
+    {
+        imageFound = image.trackingState == TrackingState.Tracking; // true only when fully tracked
+        UpdateScanUI(); // refresh the hint
+    }
+
+    private void UpdateScanUI() // shows or hides the scan hint and start panel
+    {
+        scanHintPanel.SetActive(!imageFound); // hint only when image is not tracked
+        if (!playing && !gameOver) startPanel.SetActive(imageFound); // start panel only before the round
+    }
+
+    private bool FindBowl() // finds the bowl after the image spawns it
+    {
+        if (bowl == null) bowl = GameObject.FindWithTag("Bowl"); // look for the bowl by tag
+        if (bowl == null) print("Bowl not found, scan the image first"); // bowl not spawned yet
+        return bowl != null; // true if we have the bowl
+    }
+
+    private void Update() // runs every frame
+    {
+        if (!playing) return; // only count down during the round
+        timeLeft -= Time.deltaTime; // reduce the time
+        timerText.text = Mathf.CeilToInt(timeLeft).ToString(); // show whole seconds
+        if (timeLeft <= 0f) EndGame(); // end when time runs out
+    }
+
+    public void StartGame() // hooked to the Start button
+    {
+        playing = true; // round is running
+        gameOver = false; // not finished
+        score = 0; // reset score
+        timeLeft = roundTime; // reset timer
+        scoreText.text = "Score: 0"; // show score
+        startPanel.SetActive(false); // hide start panel
+        topBar.SetActive(true); // show top bar
+        bottomBar.SetActive(true); // show bottom bar
+        ClearBowl(); // empty the bowl
+        NewOrder(); // first order
+        print("Game started"); // log for testing
+    }
+
+    private void NewOrder() // picks a random new order
+    {
+        currentOrder.Clear(); // empty the old order
+        while (currentOrder.Count < orderSize) // keep picking until order is full
+        {
+            int pick = Random.Range(0, ingredientNames.Length); // random ingredient number
+            if (!currentOrder.Contains(pick)) currentOrder.Add(pick); // add if not already in order
+        }
+
+        string receipt = "Order: "; // start receipt text
+        for (int i = 0; i < currentOrder.Count; i++) // go through each ingredient
+        {
+            receipt += ingredientNames[currentOrder[i]]; // add the name
+            if (i < currentOrder.Count - 1) receipt += " + "; // plus between names
+        }
+        orderText.text = receipt; // show receipt
+        print(receipt); // log for testing
+    }
+
+    public void AddIngredient(int index) // hooked to each ingredient button with its number
+    {
+        if (!playing) return; // ignore taps outside the round
+        if (!FindBowl()) return; // stop if no bowl yet
+        if (bowlContents.Contains(index)) return; // ignore if already added
+        bowlContents.Add(index); // remember it's in the bowl
+        bowl.transform.GetChild(index).gameObject.SetActive(true); // show that topping
+        print("Added " + ingredientNames[index]); // log for testing
+    }
+
+    public void ClearBowl() // hooked to the Clear button
+    {
+        bowlContents.Clear(); // empty the bowl list
+        if (!FindBowl()) return; // stop if no bowl
+        foreach (Transform topping in bowl.transform) topping.gameObject.SetActive(false); // hide every topping
+    }
+
+    public void Serve() // hooked to the Serve button
+    {
+        if (!playing) return; // ignore outside the round
+        bool correct = bowlContents.Count == currentOrder.Count; // same number of ingredients?
+        foreach (int item in currentOrder) // check each wanted ingredient
+        {
+            if (!bowlContents.Contains(item)) correct = false; // missing one means wrong
+        }
+
+        if (correct) // order matched
+        {
+            score += pointsPerOrder; // add points
+            scoreText.text = "Score: " + score; // update score
+            ShowFeedback("Correct! +" + pointsPerOrder); // show success popup
+        }
+        else // order didn't match
+        {
+            ShowFeedback("Wrong order"); // show fail popup
+        }
+
+        ClearBowl(); // empty bowl
+        NewOrder(); // next order
+    }
+
+    private void ShowFeedback(string message) // shows the popup for a moment
+    {
+        feedbackText.text = message; // set popup text
+        feedbackPopup.SetActive(true); // show popup
+        CancelInvoke(nameof(HideFeedback)); // reset any running hide timer
+        Invoke(nameof(HideFeedback), feedbackTime); // hide after a delay
+    }
+
+    private void HideFeedback() // hides the popup
+    {
+        feedbackPopup.SetActive(false); // hide popup
+    }
+
+    private void EndGame() // called when time runs out
+    {
+        playing = false; // stop the round
+        gameOver = true; // round finished
+        timerText.text = "0"; // show zero
+        topBar.SetActive(false); // hide top bar
+        bottomBar.SetActive(false); // hide bottom bar
+        HideFeedback(); // hide popup
+        endPanel.SetActive(true); // show end screen
+        finalScoreText.text = score + " pts"; // show final score
+        print("Game over, save score to Firebase here later"); // log for testing
+    }
+
+    public void PlayAgain() // hooked to the Play Again button
+    {
+        endPanel.SetActive(false); // hide end screen
+        StartGame(); // start a new round
+    }
+
+    public void GoHome() // hooked to the Home button
+    {
+        SceneManager.LoadScene(startSceneName); // back to StartScene, opens on Home
+    }
+}

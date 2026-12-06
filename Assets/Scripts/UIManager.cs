@@ -1,0 +1,65 @@
+using UnityEngine; 
+using UnityEngine.SceneManagement; 
+using TMPro; 
+
+public class UIManager : MonoBehaviour 
+{
+    [SerializeField] private GameObject landingPanel; // first page with Login / Sign Up buttons
+    [SerializeField] private GameObject loginPanel; // login form page
+    [SerializeField] private GameObject signUpPanel; // sign up form page
+    [SerializeField] private GameObject homePanel; // home page with Play Now
+    [SerializeField] private TMP_Text highscoreText; // "Your highscore" text on home page
+    [SerializeField] private string arSceneName = "ARScene"; // name of the AR scene to load
+
+    public static bool loggedIn = false; // remembers login even after changing scenes
+
+    private void Start() // runs once when the scene opens
+    {
+        if (loggedIn) ShowHome(); // already logged in, so go straight to home
+        else ShowLanding(); // not logged in, so start at landing
+    }
+
+    private void HideAll() // turns off every panel
+    {
+        landingPanel.SetActive(false); // hide landing
+        loginPanel.SetActive(false); // hide login
+        signUpPanel.SetActive(false); // hide sign up
+        homePanel.SetActive(false); // hide home
+    }
+
+    public void ShowLanding() // called by Back buttons
+    {
+        HideAll(); // clear the screen
+        landingPanel.SetActive(true); // show landing
+        print("Showing landing panel"); // log for testing
+    }
+
+    public void ShowLogin() // called by the Login button on landing
+    {
+        HideAll(); // clear the screen
+        loginPanel.SetActive(true); // show login
+        print("Showing login panel"); // log for testing
+    }
+
+    public void ShowSignUp() // called by the Sign Up button on landing
+    {
+        HideAll(); // clear the screen
+        signUpPanel.SetActive(true); // show sign up
+        print("Showing sign up panel"); // log for testing
+    }
+
+    public void ShowHome() // call this after login or sign up succeeds
+    {
+        loggedIn = true; // remember the player is logged in
+        HideAll(); // clear the screen
+        homePanel.SetActive(true); // show home
+        highscoreText.text = "Your highscore: 0"; // placeholder until Firebase is added
+        print("Showing home panel"); // log for testing
+    }
+
+    public void PlayNow() // hooked to the Play Now button
+    {
+        print("Loading AR scene"); // log for testing
+        SceneManager.LoadScene(arSceneName); // switch to the AR scene
+    }
+}

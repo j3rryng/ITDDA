@@ -10,6 +10,8 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject homePanel; // home page with Play Now
     [SerializeField] private TMP_Text highscoreText; // "Your highscore" text on home page
     [SerializeField] private string arSceneName = "ARScene"; // name of the AR scene to load
+    [SerializeField] private GameObject leaderboardPanel; // 
+    [SerializeField] private GameObject instructionsPanel; // 
 
     public static bool loggedIn = false; // remembers login even after changing scenes
 
@@ -21,10 +23,12 @@ public class UIManager : MonoBehaviour
 
     private void HideAll() // turns off every panel
     {
-        landingPanel.SetActive(false); // hide landing
-        loginPanel.SetActive(false); // hide login
-        signUpPanel.SetActive(false); // hide sign up
-        homePanel.SetActive(false); // hide home
+        landingPanel.SetActive(false); 
+        loginPanel.SetActive(false); 
+        signUpPanel.SetActive(false); 
+        homePanel.SetActive(false); 
+        leaderboardPanel.SetActive(false); 
+        instructionsPanel.SetActive(false);  
     }
 
     public void ShowLanding() // called by Back buttons
@@ -53,11 +57,24 @@ public class UIManager : MonoBehaviour
         loggedIn = true; // remember the player is logged in
         HideAll(); // clear the screen
         homePanel.SetActive(true); // show home
-        highscoreText.text = "Your highscore: 0"; // placeholder until Firebase is added
         print("Showing home panel"); // log for testing
     }
 
-    public void PlayNow() // hooked to the Play Now button
+    public void ShowLeaderboard() // called by AuthManager when opening the leaderboard
+    {
+        HideAll(); // clear the screen
+        leaderboardPanel.SetActive(true); // show leaderboard
+        print("Showing leaderboard panel"); // log for testing
+    }
+
+    public void ShowInstructions() 
+    {
+        HideAll(); // clear the screen
+        instructionsPanel.SetActive(true); // show instructions
+        print("Showing instructions panel"); // log for testing
+    }
+
+    public void PlayNow()
     {
         print("Loading AR scene"); // log for testing
         SceneManager.LoadScene(arSceneName); // switch to the AR scene

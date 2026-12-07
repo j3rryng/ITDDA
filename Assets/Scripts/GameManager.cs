@@ -4,6 +4,9 @@ using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems; 
 using TMPro; 
 using System.Collections.Generic; 
+using Firebase.Auth; 
+using Firebase.Database; 
+using Firebase.Extensions; 
 
 public class GameManager : MonoBehaviour 
 {
@@ -32,6 +35,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float roundTime = 60f; // round length in seconds
     [SerializeField] private float feedbackTime = 1f; // how long the popup stays
     [SerializeField] private string startSceneName = "StartScene"; // scene for the Home button
+    [SerializeField] private string databaseUrl = "https://itdda-jerah-default-rtdb.asia-southeast1.firebasedatabase.app/"; // Realtime Database URL
 
     private List<int> currentOrder = new List<int>(); // ingredients the order wants
     private List<int> bowlContents = new List<int>(); // ingredients in the bowl
@@ -198,7 +202,7 @@ public class GameManager : MonoBehaviour
         HideFeedback(); // hide popup
         endPanel.SetActive(true); // show end screen
         finalScoreText.text = score + " pts"; // show final score
-        print("Game over, save score to Firebase here later"); // log for testing
+        SaveHighscore(); // save score to Firebase
     }
 
     public void PlayAgain() // hooked to the Play Again button
@@ -211,4 +215,26 @@ public class GameManager : MonoBehaviour
     {
         SceneManager.LoadScene(startSceneName); // back to StartScene, opens on Home
     }
+
+    private void SaveHighscore() // saves the score if it beats the old highscore
+{
+    FirebaseUser user = FirebaseAuth.DefaultInstance.CurrentUser; // the logged in player
+    if (user == null) // nobody logged in, e.g. testing ARScene directly
+    {
+        print("Not logged in, score not saved"); // log for testing
+        return; // stop here
+    }
+
+    DatabaseReference scoreRef = FirebaseDatabase.GetInstance(databaseUrl).RootReference.Child("users").Child(user.UserId).Child("highscore"); // path to their highscore
+    scoreRef.GetValueAsync().ContinueWithOnMainThread(task => // read the old highscore
+    {
+        if (task.IsFaulted) return; // stop if read failed
+        int oldBest = task.Result.Value == null ? 0 : System.Convert.ToInt32(task.Result.Value); // old highscore or 0
+        if (score > oldBest) // new score is better
+        {
+            scoreRef.SetValueAsync(score); // save the new highscore
+            print("New highscore saved: " + score); // log for testing
+        }
+    });
+}
 }

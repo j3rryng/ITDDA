@@ -2928,7 +2928,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 969405113}
         m_TargetAssemblyTypeName: UIManager, Assembly-CSharp
-        m_MethodName: ShowLeaderboard
+        m_MethodName: ShowInstructions
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -3976,7 +3976,7 @@ MonoBehaviour:
   highscoreText: {fileID: 624167527}
   arSceneName: ARScene
   leaderboardPanel: {fileID: 358235663}
-  instructionsPanel: {fileID: 0}
+  instructionsPanel: {fileID: 2058086440}
 --- !u!1 &1020711529
 GameObject:
   m_ObjectHideFlags: 0

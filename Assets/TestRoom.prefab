@@ -305,7 +305,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0.7071068, z: 0.7071068, w: 0}
   m_LocalPosition: {x: 0, y: 0.001, z: 0}
-  m_LocalScale: {x: 0.1, y: 0.06666667, z: 1}
+  m_LocalScale: {x: 0.1, y: 0.0707, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8987570294466332197}
@@ -343,7 +343,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 5e0bdc16878348b44b669125af3e00be, type: 2}
+  - {fileID: 2100000, guid: 1b3da70470b81a94abf505eefcb5bdb4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1480,8 +1480,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c39bb24e2bd7a482ca08117fb44b8e44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.XR.Simulation::UnityEngine.XR.Simulation.SimulatedTrackedImage
-  m_Image: {fileID: 2800000, guid: 5203c7589651707488f99ec0e4d37899, type: 3}
-  m_ImagePhysicalSizeMeters: {x: 0.1, y: 0.06666667}
+  m_Image: {fileID: 2800000, guid: 42e0bc24bf3296240b1258045c2b6b8a, type: 3}
+  m_ImagePhysicalSizeMeters: {x: 0.1, y: 0.0707}
   m_QuadMesh: {fileID: 0}
   m_QuadMaterial: {fileID: 0}
   m_QuadMeshFilter: {fileID: 8358191141278862082}

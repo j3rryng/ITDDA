@@ -36,6 +36,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float feedbackTime = 1f; // how long the popup stays
     [SerializeField] private string startSceneName = "StartScene"; // scene for the Home button
     [SerializeField] private string databaseUrl = "https://itdda-jerah-default-rtdb.asia-southeast1.firebasedatabase.app/"; // Realtime Database URL
+    [SerializeField] private int mangoSyrupIndex = 4; // index of Mango Syrup (mangoIce)
+    [SerializeField] private int strawberrySyrupIndex = 5; // index of Strawberry Syrup (strawbryIce)
 
     private List<int> currentOrder = new List<int>(); // ingredients the order wants
     private List<int> bowlContents = new List<int>(); // ingredients in the bowl
@@ -104,6 +106,15 @@ public class GameManager : MonoBehaviour
         if (timeLeft <= 0f) EndGame(); // end when time runs out
     }
 
+    private int OtherSyrup(int index) // returns the other syrup's index, or -1 if this isn't a syrup
+    {
+        if (index == mangoSyrupIndex) return strawberrySyrupIndex; // mango's opposite is strawberry
+        if (index == strawberrySyrupIndex) return mangoSyrupIndex; // strawberry's opposite is mango
+        return -1; // not a syrup
+    }
+
+    public bool IsPlaying => playing; // lets other scripts check if the round is running
+
     public void StartGame() // hooked to the Start button
     {
         playing = true; // round is running
@@ -125,7 +136,9 @@ public class GameManager : MonoBehaviour
         while (currentOrder.Count < orderSize) // keep picking until order is full
         {
             int pick = Random.Range(0, ingredientNames.Length); // random ingredient number
-            if (!currentOrder.Contains(pick)) currentOrder.Add(pick); // add if not already in order
+            if (currentOrder.Contains(pick)) continue; // skip if already in order
+            if (currentOrder.Contains(OtherSyrup(pick))) continue; // skip if the other syrup is already in order
+            currentOrder.Add(pick); // add it to the order
         }
 
         string receipt = "Order: "; // start receipt text
@@ -138,11 +151,20 @@ public class GameManager : MonoBehaviour
         print(receipt); // log for testing
     }
 
-    public void AddIngredient(int index) // hooked to each ingredient button with its number
+    public void AddIngredient(int index) // called by the drag script with the tray's number
     {
-        if (!playing) return; // ignore taps outside the round
+        if (!playing) return; // ignore outside the round
         if (!FindBowl()) return; // stop if no bowl yet
         if (bowlContents.Contains(index)) return; // ignore if already added
+
+        int other = OtherSyrup(index); // the opposite syrup, if this is a syrup
+        if (bowlContents.Contains(other)) // the other syrup is already in the bowl
+        {
+            bowlContents.Remove(other); // take it out of the list
+            bowl.transform.GetChild(other).gameObject.SetActive(false); // hide its topping
+            print("Swapped syrup"); // log for testing
+        }
+
         bowlContents.Add(index); // remember it's in the bowl
         bowl.transform.GetChild(index).gameObject.SetActive(true); // show that topping
         print("Added " + ingredientNames[index]); // log for testing
@@ -217,24 +239,24 @@ public class GameManager : MonoBehaviour
     }
 
     private void SaveHighscore() // saves the score if it beats the old highscore
-{
-    FirebaseUser user = FirebaseAuth.DefaultInstance.CurrentUser; // the logged in player
-    if (user == null) // nobody logged in, e.g. testing ARScene directly
     {
-        print("Not logged in, score not saved"); // log for testing
-        return; // stop here
-    }
-
-    DatabaseReference scoreRef = FirebaseDatabase.GetInstance(databaseUrl).RootReference.Child("users").Child(user.UserId).Child("highscore"); // path to their highscore
-    scoreRef.GetValueAsync().ContinueWithOnMainThread(task => // read the old highscore
-    {
-        if (task.IsFaulted) return; // stop if read failed
-        int oldBest = task.Result.Value == null ? 0 : System.Convert.ToInt32(task.Result.Value); // old highscore or 0
-        if (score > oldBest) // new score is better
+        FirebaseUser user = FirebaseAuth.DefaultInstance.CurrentUser; // the logged in player
+        if (user == null) // nobody logged in, e.g. testing ARScene directly
         {
-            scoreRef.SetValueAsync(score); // save the new highscore
-            print("New highscore saved: " + score); // log for testing
+            print("Not logged in, score not saved"); // log for testing
+            return; // stop here
         }
-    });
-}
+
+        DatabaseReference scoreRef = FirebaseDatabase.GetInstance(databaseUrl).RootReference.Child("users").Child(user.UserId).Child("highscore"); // path to their highscore
+        scoreRef.GetValueAsync().ContinueWithOnMainThread(task => // read the old highscore
+        {
+            if (task.IsFaulted) return; // stop if read failed
+            int oldBest = task.Result.Value == null ? 0 : System.Convert.ToInt32(task.Result.Value); // old highscore or 0
+            if (score > oldBest) // new score is better
+            {
+                scoreRef.SetValueAsync(score); // save the new highscore
+                print("New highscore saved: " + score); // log for testing
+            }
+        });
+    }
 }

@@ -27,6 +27,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private TMP_Text scoreText; // score text
     [SerializeField] private TMP_Text feedbackText; // popup text
     [SerializeField] private TMP_Text finalScoreText; // score on end screen
+    [SerializeField] private GameObject guestHint; // "Sign up to save your score!" on the end panel
 
     [Header("Game Settings")] 
     [SerializeField] private string[] ingredientNames = { "Mango", "Sago", "Pomelo", "Shaved Ice" }; // same order as Bowl children
@@ -223,6 +224,7 @@ public class GameManager : MonoBehaviour
         bottomBar.SetActive(false); // hide bottom bar
         HideFeedback(); // hide popup
         endPanel.SetActive(true); // show end screen
+        guestHint.SetActive(UIManager.isGuest); // only show the sign up hint to guests
         finalScoreText.text = score + " pts"; // show final score
         SaveHighscore(); // save score to Firebase
     }
@@ -239,7 +241,12 @@ public class GameManager : MonoBehaviour
     }
 
     private void SaveHighscore() // saves the score if it beats the old highscore
-    {
+    {   
+        if (UIManager.isGuest) // guests don't save scores
+        {
+            print("Guest, score not saved"); // log for testing
+            return; // stop here
+        }
         FirebaseUser user = FirebaseAuth.DefaultInstance.CurrentUser; // the logged in player
         if (user == null) // nobody logged in, e.g. testing ARScene directly
         {

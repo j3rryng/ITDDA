@@ -13,8 +13,9 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject leaderboardPanel; // 
     [SerializeField] private GameObject instructionsPanel; // 
 
-    public static bool loggedIn = false; // remembers login even after changing scenes
-
+    public static bool loggedIn = false; // remembers login 
+    public static bool isGuest = false; // remembers if the player is a guest
+    
     private void Start() // runs once when the scene opens
     {
         if (loggedIn) ShowHome(); // already logged in, so go straight to home

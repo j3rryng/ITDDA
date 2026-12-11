@@ -224,6 +224,7 @@ public static class UIKit
         cb.fadeDuration = 0.08f;
         btn.colors = cb;
         if (onClick != null) btn.onClick.AddListener(onClick);
+        ButtonSound.Instance.Hook(btn);   // click sound
         var t = MakeText(img.transform, label, fontSize, fg, FontStyle.Bold, TextAnchor.MiddleCenter);
         Stretch(t.rectTransform);
         Le(img, h: height);

@@ -41,6 +41,14 @@ public class GameManager : MonoBehaviour
     [SerializeField] private int mangoSyrupIndex = 4; // index of Mango Syrup (mangoIce)
     [SerializeField] private int strawberrySyrupIndex = 5; // index of Strawberry Syrup (strawbryIce)
 
+    [Header("Countdown Sound")] 
+    [SerializeField] private AudioClip countdownClip; // drag the countdown sound here (if empty it looks for Assets/Resources/CountdownMusic)
+    [SerializeField] private float countdownStart = 30f; // seconds left when the sound begins
+    [SerializeField] private float countdownFadeIn = 2f; // seconds to fade in
+    [SerializeField] private float countdownFadeOut = 2f; // seconds to fade out before time is up
+    [SerializeField, Range(0f, 1f)] private float countdownVolume = 0.8f; // loudest it gets
+
+    private AudioSource countdownSource; // plays the countdown sound
     private List<int> currentOrder = new List<int>(); // ingredients the order wants
     private List<int> bowlContents = new List<int>(); // ingredients in the bowl
     private GameObject bowl; // the bowl inside the spawned prefab
@@ -67,6 +75,12 @@ public class GameManager : MonoBehaviour
 
     private void Start() // runs once when the scene opens
     {
+        countdownSource = gameObject.AddComponent<AudioSource>(); // speaker for the countdown sound
+        countdownSource.clip = countdownClip != null ? countdownClip : Resources.Load<AudioClip>("CountdownMusic"); // use the dragged clip, else look in Resources
+        if (countdownSource.clip == null) Debug.LogWarning("GameManager: no countdown sound. Drag it into the 'Countdown Clip' slot."); // tell the developer
+        countdownSource.playOnAwake = false; 
+        countdownSource.loop = false; 
+        countdownSource.spatialBlend = 0f; // plain 2D sound
         scoreBaseScale = scoreText.transform.localScale; // remember normal sizes and colours
         popupBaseScale = feedbackPopup.transform.localScale; 
         timerBaseColor = timerText.color; 
@@ -124,7 +138,30 @@ public class GameManager : MonoBehaviour
                 StartCoroutine(Pop(timerText.transform, timerBaseScale, 0.3f)); // pulse every second
             }
         }
+        UpdateCountdownSound(); // fade the last-seconds sound in and out
         if (timeLeft <= 0f) EndGame(); // end when time runs out
+    }
+
+    private void UpdateCountdownSound() // plays the sound in the last seconds, fading in and out
+    {
+        if (countdownSource == null || countdownSource.clip == null) return; // no sound file found
+        if (timeLeft > countdownStart) return; // not the last seconds yet
+
+        float startedAgo = Mathf.Min(countdownStart, roundTime) - timeLeft; // seconds since the sound began
+        if (!countdownSource.isPlaying && startedAgo < countdownSource.clip.length - 0.1f) // not started yet
+        {
+            countdownSource.Play(); // start it once
+            print("Countdown sound started"); // log for testing
+        }
+
+        float fadeIn = Mathf.Clamp01(startedAgo / Mathf.Max(0.01f, countdownFadeIn)); // 0 -> 1 at the start
+        float fadeOut = Mathf.Clamp01(timeLeft / Mathf.Max(0.01f, countdownFadeOut)); // 1 -> 0 at the end
+        countdownSource.volume = countdownVolume * Mathf.Min(fadeIn, fadeOut); // whichever is lower
+    }
+
+    private void StopCountdownSound() // stops the sound straight away
+    {
+        if (countdownSource != null) countdownSource.Stop(); 
     }
 
     private int OtherSyrup(int index) // returns the other syrup's index, or -1 if this isn't a syrup
@@ -138,6 +175,7 @@ public class GameManager : MonoBehaviour
 
     public void StartGame() // hooked to the Start button
     {
+        StopCountdownSound(); // make sure nothing is left playing from the last round
         playing = true; // round is running
         gameOver = false; // not finished
         score = 0; // reset score
@@ -258,6 +296,7 @@ public class GameManager : MonoBehaviour
     private void EndGame() // called when time runs out
     {
         playing = false; // stop the round
+        StopCountdownSound(); // sound ends with the round
         gameOver = true; // round finished
         timerText.text = "0"; // show zero
         topBar.SetActive(false); // hide top bar

@@ -6,21 +6,26 @@ using UnityEngine.UI;
 /// <summary>Builds a consistent dark/neon UI entirely from code (no prefabs or sprites needed).</summary>
 public static class UIKit
 {
-    // ---------- Palette ----------
-    public static readonly Color BgTop     = Hex("#1A2050");
-    public static readonly Color BgBottom  = Hex("#090C1F");
-    public static readonly Color Card      = Hex("#1C2248");
-    public static readonly Color CardLight = Hex("#2A3366");
-    public static readonly Color Field     = Hex("#121735");
-    public static readonly Color Accent    = Hex("#7C5CFF");
-    public static readonly Color Accent2   = Hex("#22D3EE");
-    public static readonly Color TextMain  = Color.white;
-    public static readonly Color TextMuted = Hex("#9BA3D1");
-    public static readonly Color Danger    = Hex("#FF6B8B");
-    public static readonly Color Gold      = Hex("#FFC93C");
-    public static readonly Color Silver    = Hex("#C9D1E8");
-    public static readonly Color Bronze    = Hex("#E0955B");
-    public static readonly Color Dark      = Hex("#14173A");
+    // ---------- Palette (taken from the Mei Heong Yuen logo) ----------
+    public static readonly Color Maroon     = Hex("#8B1E15");   // logo red-brown
+    public static readonly Color MaroonDark = Hex("#5E120C");
+    public static readonly Color Cream      = Hex("#F8E0B8");   // logo cream
+    public static readonly Color CreamLight = Hex("#FDF1DC");
+
+    public static readonly Color BgTop     = Hex("#F8E0B8");
+    public static readonly Color BgBottom  = Hex("#F8E0B8");   // same as top = solid beige
+    public static readonly Color Card      = CreamLight;       // cards / pop-ups
+    public static readonly Color CardLight = Cream;
+    public static readonly Color Field     = Hex("#FFFAF0");   // input boxes
+    public static readonly Color Accent    = Maroon;           // main buttons
+    public static readonly Color Accent2   = Hex("#B8501F");   // warm highlight
+    public static readonly Color TextMain  = MaroonDark;       // text on cream
+    public static readonly Color TextMuted = Hex("#9A6A55");
+    public static readonly Color Danger    = Hex("#D6341F");
+    public static readonly Color Gold      = Hex("#E7A93B");
+    public static readonly Color Silver    = Hex("#C9CDD3");
+    public static readonly Color Bronze    = Hex("#C9824A");
+    public static readonly Color Dark      = Hex("#3E0D09");
 
     public static Color Hex(string h) { Color c; ColorUtility.TryParseHtmlString(h, out c); return c; }
     public static Color WithAlpha(Color c, float a) { c.a = a; return c; }
@@ -263,13 +268,13 @@ public static class UIKit
         bg.sprite = Gradient; bg.raycastTarget = true;     // also blocks clicks to whatever is behind
         Stretch(bg.rectTransform);
 
-        var b1 = Disc(bg.transform, "Glow1", WithAlpha(Accent, 0.22f));
+        var b1 = Disc(bg.transform, "Glow1", WithAlpha(Maroon, 0.10f));
         b1.raycastTarget = false;
         b1.rectTransform.anchorMin = b1.rectTransform.anchorMax = new Vector2(1, 1);
         b1.rectTransform.sizeDelta = new Vector2(900, 900);
         b1.rectTransform.anchoredPosition = new Vector2(180, -60);
 
-        var b2 = Disc(bg.transform, "Glow2", WithAlpha(Accent2, 0.14f));
+        var b2 = Disc(bg.transform, "Glow2", WithAlpha(Gold, 0.25f));
         b2.raycastTarget = false;
         b2.rectTransform.anchorMin = b2.rectTransform.anchorMax = new Vector2(0, 0);
         b2.rectTransform.sizeDelta = new Vector2(800, 800);

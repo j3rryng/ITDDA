@@ -24,6 +24,7 @@ public class LeaderboardScreen : MonoBehaviour
     AvatarView meAvatar;
     Text meName, meSub, meScore;
     bool refreshing;
+    GameObject meCardObj, logoutObj;
 
     void Awake()
     {
@@ -41,7 +42,7 @@ public class LeaderboardScreen : MonoBehaviour
         canvas = UIKit.CreateCanvas("LeaderboardCanvas", 100);
         canvas.transform.SetParent(transform, false);
 
-        if (showOpenButton)
+        if (showOpenButton && GetComponent<AuthScreen>() == null)
         {
             var openSafe = UIKit.NewRect("OpenSafe", canvas.transform);
             UIKit.Stretch(openSafe); UIKit.ApplySafeArea(openSafe);
@@ -120,6 +121,7 @@ public class LeaderboardScreen : MonoBehaviour
     {
         var card = UIKit.Box(parent, "MeCard", UIKit.WithAlpha(UIKit.Accent, 0.9f));
         UIKit.Le(card, h: 190);
+        meCardObj = card.gameObject;
         var h = card.gameObject.AddComponent<HorizontalLayoutGroup>();
         h.padding = new RectOffset(34, 40, 20, 20);
         h.spacing = 28;
@@ -153,7 +155,7 @@ public class LeaderboardScreen : MonoBehaviour
         h.childControlWidth = h.childControlHeight = true;
         h.childForceExpandWidth = true; h.childForceExpandHeight = true;
         UIKit.MakeButton(row, "Refresh", UIKit.CardLight, Color.white, 100, Refresh, 38);
-        UIKit.MakeButton(row, "Log out", UIKit.CardLight, UIKit.Danger, 100, LogOut, 38);
+        logoutObj = UIKit.MakeButton(row, "Log out", UIKit.CardLight, UIKit.Danger, 100, LogOut, 38).gameObject;
     }
 
     // ------------------------------------------------------------------ data
@@ -166,24 +168,26 @@ public class LeaderboardScreen : MonoBehaviour
         try
         {
             var fm = FirebaseManager.Instance;
-            if (!fm.IsSignedIn && !await fm.TryRestoreSession())
-            {
-                if (this == null) return;
-                ClearRows(); AddInfo("Please log in to see the leaderboard.");
-                return;
-            }
-            await fm.RefreshMe();
+            if (!fm.IsSignedIn) await fm.TryRestoreSession();
+            bool signedIn = fm.IsSignedIn;
+            meCardObj.SetActive(signedIn);
+            logoutObj.SetActive(signedIn);
+
+            if (signedIn) await fm.RefreshMe();
             var list = await fm.GetLeaderboard(topCount);
             var me = fm.Me;
             int myRank = 0;
-            foreach (var p in list) if (p.uid == me.uid) { myRank = p.rank; break; }
-            if (myRank == 0) myRank = await fm.GetMyRank();
+            if (signedIn)
+            {
+                foreach (var p in list) if (p.uid == me.uid) { myRank = p.rank; break; }
+                if (myRank == 0) myRank = await fm.GetMyRank();
+            }
 
             if (this == null) return;
             ClearRows();
             if (list.Count == 0) AddInfo("No scores yet. Be the first!");
-            foreach (var p in list) AddRow(p, p.uid == me.uid);
-            UpdateMeCard(me, myRank);
+            foreach (var p in list) AddRow(p, signedIn && p.uid == me.uid);
+            if (signedIn) UpdateMeCard(me, myRank);
         }
         catch (Exception e)
         {

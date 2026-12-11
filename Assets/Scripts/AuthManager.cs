@@ -1,15 +1,16 @@
+using System.Collections.Generic; 
 using UnityEngine; 
 using TMPro; 
 using Firebase; 
 using Firebase.Auth; 
 using Firebase.Database; 
 using Firebase.Extensions; 
-using System.Collections.Generic; 
 
 public class AuthManager : MonoBehaviour 
 {
     [SerializeField] private UIManager uiManager; // panel switcher
     [SerializeField] private string databaseUrl = "https://itdda-jerah-default-rtdb.asia-southeast1.firebasedatabase.app/"; // Realtime Database URL
+    [SerializeField] private bool autoLogin = true; // skip the landing page if the phone is still logged in
 
     [Header("Landing")] // inspector heading
     [SerializeField] private TMP_Text landingMessage; // guest error text
@@ -30,10 +31,12 @@ public class AuthManager : MonoBehaviour
     [SerializeField] private TMP_Text highscoreText; // "Your highscore: X"
 
     [Header("Leaderboard")] // inspector heading
-    [SerializeField] private TMP_Text leaderboardText; // text that lists the top players
+    [SerializeField] private TMP_Text leaderboardText; // old text leaderboard, no longer used (the new one builds itself)
 
     private FirebaseAuth auth; // Firebase login system
     private DatabaseReference db; // root of the database
+    private GuestNamePrompt guestPrompt; // pop-up that asks guests for a name
+    private LeaderboardView leaderboard; // the new leaderboard screen
 
     private void Start() // runs once when the scene opens
     {
@@ -47,7 +50,20 @@ public class AuthManager : MonoBehaviour
             auth = FirebaseAuth.DefaultInstance; // get the login system
             db = FirebaseDatabase.GetInstance(databaseUrl).RootReference; // connect to the database
             print("Firebase ready"); // log for testing
-            if (UIManager.loggedIn && auth.CurrentUser != null) LoadHomeData(); // returning from the game
+
+            if (auth.CurrentUser != null && auth.CurrentUser.IsAnonymous && !UIManager.loggedIn) // guest left over from last time
+            {
+                auth.SignOut(); // guests don't get remembered, start fresh at landing
+            }
+            else if (auth.CurrentUser != null && (UIManager.loggedIn || autoLogin)) // a real account is already logged in
+            {
+                if (!UIManager.loggedIn) // fresh app launch, remembered from last time
+                {
+                    UIManager.isGuest = auth.CurrentUser.IsAnonymous; // guests are anonymous accounts
+                    uiManager.ShowHome(); // skip the landing page
+                }
+                LoadHomeData(); // show username and highscore
+            }
         });
     }
 
@@ -58,6 +74,7 @@ public class AuthManager : MonoBehaviour
         string password = signUpPassword.text; // read password
 
         if (username == "") { signUpMessage.text = "Enter a username"; return; } // username empty
+        if (username.Length < 3) { signUpMessage.text = "Username needs at least 3 characters"; return; } // too short
         if (email == "" || password == "") { signUpMessage.text = "Enter your email and password"; return; } // fields empty
 
         signUpMessage.text = "Creating account..."; // show progress
@@ -71,14 +88,15 @@ public class AuthManager : MonoBehaviour
             }
 
             string uid = task.Result.User.UserId; // the new player's ID
-            db.Child("users").Child(uid).Child("username").SetValueAsync(username); // save username
-            db.Child("users").Child(uid).Child("highscore").SetValueAsync(0); // start highscore at 0
-            UIManager.isGuest = false; // real account, not a guest
-            signUpMessage.text = ""; // clear message
-            uiManager.ShowHome(); // go to home page
-            welcomeText.text = "Hi, " + username; // show username
-            highscoreText.text = "Your highscore: 0"; // new player has 0
-            print("Signed up: " + username); // log for testing
+            WriteProfile(uid, username, false, () => // save username, highscore 0
+            {
+                UIManager.isGuest = false; // real account, not a guest
+                signUpMessage.text = ""; // clear message
+                uiManager.ShowHome(); // go to home page
+                welcomeText.text = "Hi, " + username; // show username
+                highscoreText.text = "Your highscore: 0"; // new player has 0
+                print("Signed up: " + username); // log for testing
+            });
         });
     }
 
@@ -109,6 +127,13 @@ public class AuthManager : MonoBehaviour
 
     public void PlayAsGuest() // hooked to the Play as Guest button
     {
+        landingMessage.text = ""; // clear old messages
+        if (guestPrompt == null) guestPrompt = GuestNamePrompt.Create(); // build the name pop-up once
+        guestPrompt.Open(StartGuestSession); // ask for a name, then continue
+    }
+
+    private void StartGuestSession(string guestName) // runs after the guest typed a name
+    {
         landingMessage.text = "Starting guest session..."; // show progress
         auth.SignInAnonymouslyAsync().ContinueWithOnMainThread(task => // sign in without an account
         {
@@ -120,11 +145,28 @@ public class AuthManager : MonoBehaviour
             }
 
             UIManager.isGuest = true; // remember this is a guest
+            UIManager.guestName = guestName; // only kept in memory for the greeting, nothing is saved to the database
             landingMessage.text = ""; // clear message
             uiManager.ShowHome(); // go to home page
-            LoadHomeData(); // show guest home text
-            print("Playing as guest"); // log for testing
+            LoadHomeData(); // show the guest greeting
+            print("Playing as guest: " + guestName); // log for testing
         });
+    }
+
+    private void LeaveGuest(bool toSignUp) // guest chose Sign Up / Log In from the leaderboard
+    {
+        string typedName = UIManager.guestName; // the name they used as a guest
+        auth.SignOut(); // end the guest session (nothing from it is kept)
+        UIManager.loggedIn = false; // not logged in any more
+        UIManager.isGuest = false; // no longer a guest
+        UIManager.guestName = "Guest"; // forget the guest name
+        if (leaderboard != null) leaderboard.Hide(); // close the leaderboard
+        if (toSignUp)
+        {
+            if (typedName != "Guest") signUpUsername.text = typedName; // save them retyping their name
+            uiManager.ShowSignUp(); // go straight to the sign up form
+        }
+        else uiManager.ShowLogin(); // or the login form
     }
 
     public void Logout() // hooked to the Log Out button on Home
@@ -132,17 +174,36 @@ public class AuthManager : MonoBehaviour
         auth.SignOut(); // end the Firebase session
         UIManager.loggedIn = false; // forget the login
         UIManager.isGuest = false; // forget guest mode
+        UIManager.guestName = "Guest"; // forget the guest name
+        if (leaderboard != null) leaderboard.Hide(); // close the leaderboard if open
         uiManager.ShowLanding(); // back to the landing page
         print("Logged out"); // log for testing
+    }
+
+    private void WriteProfile(string uid, string username, bool guest, System.Action done) // saves name, keeps any old highscore
+    {
+        DatabaseReference userRef = db.Child("users").Child(uid); // this player's entry
+        userRef.GetValueAsync().ContinueWithOnMainThread(readTask => // check if they already have a highscore
+        {
+            Dictionary<string, object> data = new Dictionary<string, object>(); // fields to save
+            data["username"] = username; // name shown on the leaderboard
+            data["isGuest"] = guest; // guest or real account
+            if (readTask.IsFaulted || readTask.Result.Child("highscore").Value == null) data["highscore"] = 0; // new player starts at 0
+            userRef.UpdateChildrenAsync(data).ContinueWithOnMainThread(writeTask => // save without wiping the photo
+            {
+                if (writeTask.IsFaulted) print(writeTask.Exception); // log the real error
+                done(); // carry on
+            });
+        });
     }
 
     private void LoadHomeData() // shows username and highscore on home
     {
         if (UIManager.isGuest) // guests have no saved data
         {
-            welcomeText.text = "Hi, Guest"; // guest greeting
+            welcomeText.text = "Hi, " + UIManager.guestName; // greet them by the name they typed
             highscoreText.text = "Sign up to save your highscore"; // nudge to sign up
-            return; // stop here
+            return; // nothing to load
         }
 
         string uid = auth.CurrentUser.UserId; // current player's ID
@@ -165,35 +226,9 @@ public class AuthManager : MonoBehaviour
 
     public void OpenLeaderboard() // hooked to the Leaderboard button on Home
     {
-        uiManager.ShowLeaderboard(); // switch to the leaderboard panel
-        leaderboardText.text = "Loading..."; // show progress
-
-        db.Child("users").OrderByChild("highscore").LimitToLast(10).GetValueAsync().ContinueWithOnMainThread(task => // get top 10 by highscore
-        {
-            if (task.IsFaulted) // read failed
-            {
-                leaderboardText.text = "Couldn't load leaderboard"; // tell the player
-                print(task.Exception); // log the real error
-                return; // stop here
-            }
-
-            List<string> rows = new List<string>(); // one line per player
-            foreach (DataSnapshot player in task.Result.Children) // go through each player (lowest to highest)
-            {
-                string username = player.Child("username").Value?.ToString() ?? "Player"; // username or fallback
-                string highscore = player.Child("highscore").Value?.ToString() ?? "0"; // highscore or fallback
-                rows.Add(username + "<pos=75%>" + highscore); // name left, score in a column on the right
-            }
-            rows.Reverse(); // flip so the highest score is first
-
-            string board = ""; // full leaderboard text
-            for (int i = 0; i < rows.Count; i++) // number each row
-            {
-                board += (i + 1) + ". " + rows[i] + "\n"; // e.g. "1. tester   60"
-            }
-            if (rows.Count == 0) board = "No scores yet"; // empty database
-            leaderboardText.text = board; // show it
-        });
+        if (auth == null || auth.CurrentUser == null) return; // need to be logged in (or guest)
+        if (leaderboard == null) leaderboard = new GameObject("LeaderboardView").AddComponent<LeaderboardView>(); // build it once
+        leaderboard.Show(db, auth.CurrentUser.UserId, UIManager.isGuest, UIManager.guestName, () => LeaveGuest(true), () => LeaveGuest(false)); // open it (guests can look but aren't on it)
     }
 
     private string GetAuthErrorMessage(System.AggregateException exception) // turns a Firebase error into a friendly message
@@ -212,6 +247,7 @@ public class AuthManager : MonoBehaviour
             case AuthError.WrongPassword: return "Wrong email or password."; // wrong password
             case AuthError.UserNotFound: return "Wrong email or password."; // no such account
             case AuthError.NetworkRequestFailed: return "No connection. Check your internet and try again."; // offline
+            case AuthError.OperationNotAllowed: return "Guest/email login isn't switched on in Firebase."; // provider disabled
             default: return "Something went wrong. Try again."; // anything else
         }
     }

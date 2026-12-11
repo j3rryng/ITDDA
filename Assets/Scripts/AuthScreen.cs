@@ -92,7 +92,14 @@ public class AuthScreen : MonoBehaviour
 
     Transform MakeCard(Transform page)
     {
-        var card = UIKit.Box(page, "Card", UIKit.Card);
+        // bright frame behind the dark card so it pops off the background
+        var frame = UIKit.Box(page, "CardFrame", UIKit.WithAlpha(Color.white, 0.9f));
+        var fv = frame.gameObject.AddComponent<VerticalLayoutGroup>();
+        fv.padding = new RectOffset(5, 5, 5, 5);
+        fv.childControlWidth = fv.childControlHeight = true;
+        fv.childForceExpandWidth = true; fv.childForceExpandHeight = false;
+
+        var card = UIKit.Box(frame.transform, "Card", UIKit.Card);
         var v = card.gameObject.AddComponent<VerticalLayoutGroup>();
         v.padding = new RectOffset(56, 56, 60, 50);
         v.spacing = 24;
@@ -115,13 +122,15 @@ public class AuthScreen : MonoBehaviour
         var ar = UIKit.MakeText(badge.transform, "AR", 96, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter);
         UIKit.Stretch(ar.rectTransform);
 
-        UIKit.MakeText(page, appTitle, 96, UIKit.TextMain, FontStyle.Bold, TextAnchor.MiddleCenter);
-        UIKit.MakeText(page, tagline, 40, UIKit.TextMuted, FontStyle.Normal, TextAnchor.MiddleCenter);
+        UIKit.MakeText(page, appTitle, 96, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter);
+        UIKit.MakeText(page, tagline, 40, UIKit.WithAlpha(Color.white, 0.8f), FontStyle.Normal, TextAnchor.MiddleCenter);
         UIKit.Le(UIKit.NewRect("Spacer", page), h: 50);
 
-        UIKit.MakeButton(page, "Log In", UIKit.Accent, Color.white, 130, () => Show(Page.Login));
-        UIKit.MakeButton(page, "Create Account", UIKit.CardLight, Color.white, 130, () => Show(Page.SignUp));
-        UIKit.MakeButton(page, "Continue as Guest", Color.clear, UIKit.Accent2, 110, () => Show(Page.Guest));
+        var card = MakeCard(page);
+        UIKit.MakeButton(card, "Log In", UIKit.Accent, Color.white, 130, () => Show(Page.Login));
+        UIKit.MakeButton(card, "Create Account", UIKit.CardLight, Color.white, 130, () => Show(Page.SignUp));
+        UIKit.MakeButton(card, "Continue as Guest", Color.clear, UIKit.Accent2, 100, () => Show(Page.Guest));
+        UIKit.MakeButton(card, "View Leaderboard", UIKit.Gold, UIKit.Dark, 120, OpenLeaderboard);
         welcomeErr = UIKit.MakeErrorLabel(page);
     }
 
@@ -190,6 +199,13 @@ public class AuthScreen : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ actions
+    void OpenLeaderboard()
+    {
+        var lb = GetComponent<LeaderboardScreen>();
+        if (lb == null) lb = gameObject.AddComponent<LeaderboardScreen>();
+        lb.Show();
+    }
+
     void PickPhoto()
     {
         AvatarPicker.Pick(tex =>

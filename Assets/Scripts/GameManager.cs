@@ -3,6 +3,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.XR.ARFoundation; 
 using UnityEngine.XR.ARSubsystems; 
 using TMPro; 
+using System.Collections; 
 using System.Collections.Generic; 
 using Firebase.Auth; 
 using Firebase.Database; 
@@ -48,6 +49,11 @@ public class GameManager : MonoBehaviour
     private bool playing = false; // true while the round is running
     private bool gameOver = false; // true after time runs out
     private bool imageFound = false; // true while the picture is tracked
+    private Vector3 scoreBaseScale = Vector3.one; // score text's normal size (for the pop animation)
+    private Vector3 popupBaseScale = Vector3.one; // popup's normal size
+    private Vector3 timerBaseScale = Vector3.one; // timer's normal size
+    private Color timerBaseColor = Color.white; // timer's normal colour
+    private int lastShownSecond = -1; // last whole second shown on the timer
 
     private void OnEnable() // runs when this object turns on
     {
@@ -61,6 +67,10 @@ public class GameManager : MonoBehaviour
 
     private void Start() // runs once when the scene opens
     {
+        scoreBaseScale = scoreText.transform.localScale; // remember normal sizes and colours
+        popupBaseScale = feedbackPopup.transform.localScale; 
+        timerBaseColor = timerText.color; 
+        timerBaseScale = timerText.transform.localScale; 
         scanHintPanel.SetActive(true); // show the scan hint first
         startPanel.SetActive(false); // hide start panel until image is found
         topBar.SetActive(false); // hide top bar
@@ -103,7 +113,17 @@ public class GameManager : MonoBehaviour
     {
         if (!playing) return; // only count down during the round
         timeLeft -= Time.deltaTime; // reduce the time
-        timerText.text = Mathf.CeilToInt(timeLeft).ToString(); // show whole seconds
+        int second = Mathf.CeilToInt(timeLeft); // whole seconds left
+        if (second != lastShownSecond) // only when the second changes
+        {
+            lastShownSecond = second; // remember it
+            timerText.text = second.ToString(); // show whole seconds
+            if (second <= 10 && second > 0) // last 10 seconds
+            {
+                timerText.color = new Color(1f, 0.38f, 0.45f); // turn red
+                StartCoroutine(Pop(timerText.transform, timerBaseScale, 0.3f)); // pulse every second
+            }
+        }
         if (timeLeft <= 0f) EndGame(); // end when time runs out
     }
 
@@ -123,6 +143,9 @@ public class GameManager : MonoBehaviour
         score = 0; // reset score
         timeLeft = roundTime; // reset timer
         scoreText.text = "Score: 0"; // show score
+        timerText.color = timerBaseColor; // back to normal colour
+        timerText.text = Mathf.CeilToInt(roundTime).ToString(); // show full time
+        lastShownSecond = -1; // reset the timer tick
         startPanel.SetActive(false); // hide start panel
         topBar.SetActive(true); // show top bar
         bottomBar.SetActive(true); // show bottom bar
@@ -191,20 +214,37 @@ public class GameManager : MonoBehaviour
         {
             score += pointsPerOrder; // add points
             scoreText.text = "Score: " + score; // update score
-            ShowFeedback("Correct! +" + pointsPerOrder); // show success popup
+            StartCoroutine(Pop(scoreText.transform, scoreBaseScale, 0.35f)); // score bounces
+            ShowFeedback("Correct! +" + pointsPerOrder, true); // show success popup
         }
         else // order didn't match
         {
-            ShowFeedback("Wrong order"); // show fail popup
+            ShowFeedback("Wrong order", false); // show fail popup
         }
 
         ClearBowl(); // empty bowl
         NewOrder(); // next order
     }
 
-    private void ShowFeedback(string message) // shows the popup for a moment
+    private IEnumerator Pop(Transform target, Vector3 baseScale, float strength) // quick bounce animation
+    {
+        float t = 0f; // time passed
+        float duration = 0.22f; // bounce length
+        while (t < duration) // run the bounce
+        {
+            t += Time.unscaledDeltaTime; // count time
+            float k = Mathf.Sin(Mathf.Clamp01(t / duration) * Mathf.PI); // 0 -> 1 -> 0
+            target.localScale = baseScale * (1f + strength * k); // grow then shrink
+            yield return null; // wait a frame
+        }
+        target.localScale = baseScale; // back to normal
+    }
+
+    private void ShowFeedback(string message, bool good) // shows the popup for a moment
     {
         feedbackText.text = message; // set popup text
+        feedbackText.color = good ? new Color(0.35f, 0.95f, 0.55f) : new Color(1f, 0.42f, 0.5f); // green or red
+        StartCoroutine(Pop(feedbackPopup.transform, popupBaseScale, 0.2f)); // pop in
         feedbackPopup.SetActive(true); // show popup
         CancelInvoke(nameof(HideFeedback)); // reset any running hide timer
         Invoke(nameof(HideFeedback), feedbackTime); // hide after a delay
@@ -262,6 +302,7 @@ public class GameManager : MonoBehaviour
             if (score > oldBest) // new score is better
             {
                 scoreRef.SetValueAsync(score); // save the new highscore
+                finalScoreText.text = score + " pts\nNew highscore!"; // tell the player
                 print("New highscore saved: " + score); // log for testing
             }
         });

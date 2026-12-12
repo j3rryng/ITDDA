@@ -191,7 +191,9 @@ public class LeaderboardView : MonoBehaviour
                 if (topTask.IsFaulted)
                 {
                     Debug.LogWarning(topTask.Exception);
-                    AddInfo("Couldn't load the leaderboard.");
+                    string why = topTask.Exception != null ? topTask.Exception.GetBaseException().Message : "";
+                    if (why.Length > 140) why = why.Substring(0, 140);
+                    AddInfo("Couldn't load the leaderboard.\n" + why);
                     return;
                 }
 

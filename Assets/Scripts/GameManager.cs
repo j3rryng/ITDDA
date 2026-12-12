@@ -336,13 +336,21 @@ public class GameManager : MonoBehaviour
         DatabaseReference scoreRef = FirebaseDatabase.GetInstance(databaseUrl).RootReference.Child("users").Child(user.UserId).Child("highscore"); // path to their highscore
         scoreRef.GetValueAsync().ContinueWithOnMainThread(task => // read the old highscore
         {
-            if (task.IsFaulted) return; // stop if read failed
+            if (task.IsFaulted) // read failed
+            {
+                Debug.LogWarning("Highscore read failed: " + task.Exception); // shows e.g. Permission denied
+                return; // stop if read failed
+            }
             int oldBest = task.Result.Value == null ? 0 : System.Convert.ToInt32(task.Result.Value); // old highscore or 0
+            print("Round score " + score + ", old best " + oldBest); // log for testing
             if (score > oldBest) // new score is better
             {
-                scoreRef.SetValueAsync(score); // save the new highscore
+                scoreRef.SetValueAsync(score).ContinueWithOnMainThread(saveTask => // save the new highscore
+                {
+                    if (saveTask.IsFaulted) Debug.LogWarning("Highscore save FAILED: " + saveTask.Exception); // shows e.g. Permission denied
+                    else print("New highscore saved: " + score); // log for testing
+                });
                 finalScoreText.text = score + " pts\nNew highscore!"; // tell the player
-                print("New highscore saved: " + score); // log for testing
             }
         });
     }

@@ -2879,7 +2879,7 @@ MonoBehaviour:
   <trackablesChanged>k__BackingField:
     m_PersistentCalls:
       m_Calls: []
-  m_SerializedLibrary: {fileID: 11400000, guid: dc6eee2f338403045a11edbd52dd35bb, type: 2}
+  m_SerializedLibrary: {fileID: 11400000, guid: 83a4966ea161ad2468b7ac06e2af90e3, type: 2}
   m_MaxNumberOfMovingImages: 1
   m_TrackedImagePrefab: {fileID: 6805199166511477125, guid: e88f95673b6e7e244b35e0dff1410c6c, type: 3}
 --- !u!114 &1533699851

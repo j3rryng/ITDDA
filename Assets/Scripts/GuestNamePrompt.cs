@@ -24,7 +24,7 @@ public class GuestNamePrompt : MonoBehaviour
         UIKit.Stretch(dim.rectTransform);
         root = dim.gameObject;
 
-        // white frame + dark card so it pops
+        // maroon frame around a cream card
         var frame = UIKit.Box(dim.transform, "Frame", UIKit.Accent);
         var fr = frame.rectTransform;
         fr.anchorMin = fr.anchorMax = fr.pivot = new Vector2(0.5f, 0.5f);

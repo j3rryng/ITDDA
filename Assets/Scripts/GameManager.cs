@@ -18,7 +18,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameObject scanHintPanel; // "point your camera" hint
     [SerializeField] private GameObject startPanel; // how-to and Start button
     [SerializeField] private GameObject topBar; // receipt, timer and score
-    [SerializeField] private GameObject bottomBar; // ingredient, Clear and Serve buttons
+    [SerializeField] private GameObject bottomBar; // Clear and Serve buttons
     [SerializeField] private GameObject feedbackPopup; // correct / wrong popup
     [SerializeField] private GameObject endPanel; // time's up screen
 
@@ -31,7 +31,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameObject guestHint; // "Sign up to save your score!" on the end panel
 
     [Header("Game Settings")] 
-    [SerializeField] private string[] ingredientNames = { "Mango", "Sago", "Pomelo", "Shaved Ice" }; // same order as Bowl children
+    [SerializeField] private string[] ingredientNames = { "Mango", "Sago", "Grass Jelly", "Strawberry", "Mango Syrup", "Strawberry Syrup" }; // same order as Bowl children
     [SerializeField] private int orderSize = 3; // ingredients per order
     [SerializeField] private int pointsPerOrder = 10; // points for a correct order
     [SerializeField] private float roundTime = 60f; // round length in seconds
@@ -119,7 +119,6 @@ public class GameManager : MonoBehaviour
     private bool FindBowl() // finds the bowl after the image spawns it
     {
         if (bowl == null) bowl = GameObject.FindWithTag("Bowl"); // look for the bowl by tag
-        if (bowl == null) print("Bowl not found, scan the image first"); // bowl not spawned yet
         return bowl != null; // true if we have the bowl
     }
 
@@ -151,7 +150,6 @@ public class GameManager : MonoBehaviour
         if (!countdownSource.isPlaying && startedAgo < countdownSource.clip.length - 0.1f) // not started yet
         {
             countdownSource.Play(); // start it once
-            print("Countdown sound started"); // log for testing
         }
 
         float fadeIn = Mathf.Clamp01(startedAgo / Mathf.Max(0.01f, countdownFadeIn)); // 0 -> 1 at the start
@@ -189,7 +187,6 @@ public class GameManager : MonoBehaviour
         bottomBar.SetActive(true); // show bottom bar
         ClearBowl(); // empty the bowl
         NewOrder(); // first order
-        print("Game started"); // log for testing
     }
 
     private void NewOrder() // picks a random new order
@@ -210,7 +207,6 @@ public class GameManager : MonoBehaviour
             if (i < currentOrder.Count - 1) receipt += " + "; // plus between names
         }
         orderText.text = receipt; // show receipt
-        print(receipt); // log for testing
     }
 
     public void AddIngredient(int index) // called by the drag script with the tray's number
@@ -224,12 +220,10 @@ public class GameManager : MonoBehaviour
         {
             bowlContents.Remove(other); // take it out of the list
             bowl.transform.GetChild(other).gameObject.SetActive(false); // hide its topping
-            print("Swapped syrup"); // log for testing
         }
 
         bowlContents.Add(index); // remember it's in the bowl
         bowl.transform.GetChild(index).gameObject.SetActive(true); // show that topping
-        print("Added " + ingredientNames[index]); // log for testing
     }
 
     public void ClearBowl() // hooked to the Clear button
@@ -320,18 +314,10 @@ public class GameManager : MonoBehaviour
     }
 
     private void SaveHighscore() // saves the score if it beats the old highscore
-    {   
-        if (UIManager.isGuest) // guests don't save scores
-        {
-            print("Guest, score not saved"); // log for testing
-            return; // stop here
-        }
+    {
+        if (UIManager.isGuest) return; // guests don't save scores
         FirebaseUser user = FirebaseAuth.DefaultInstance.CurrentUser; // the logged in player
-        if (user == null) // nobody logged in, e.g. testing ARScene directly
-        {
-            print("Not logged in, score not saved"); // log for testing
-            return; // stop here
-        }
+        if (user == null) return; // nobody logged in, e.g. testing ARScene directly
 
         DatabaseReference scoreRef = FirebaseDatabase.GetInstance(databaseUrl).RootReference.Child("users").Child(user.UserId).Child("highscore"); // path to their highscore
         scoreRef.GetValueAsync().ContinueWithOnMainThread(task => // read the old highscore
@@ -342,13 +328,11 @@ public class GameManager : MonoBehaviour
                 return; // stop if read failed
             }
             int oldBest = task.Result.Value == null ? 0 : System.Convert.ToInt32(task.Result.Value); // old highscore or 0
-            print("Round score " + score + ", old best " + oldBest); // log for testing
             if (score > oldBest) // new score is better
             {
                 scoreRef.SetValueAsync(score).ContinueWithOnMainThread(saveTask => // save the new highscore
                 {
-                    if (saveTask.IsFaulted) Debug.LogWarning("Highscore save FAILED: " + saveTask.Exception); // shows e.g. Permission denied
-                    else print("New highscore saved: " + score); // log for testing
+                    if (saveTask.IsFaulted) Debug.LogWarning("Highscore save failed: " + saveTask.Exception); // shows e.g. Permission denied
                 });
                 finalScoreText.text = score + " pts\nNew highscore!"; // tell the player
             }

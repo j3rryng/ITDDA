@@ -30,13 +30,10 @@ public class AuthManager : MonoBehaviour
     [SerializeField] private TMP_Text welcomeText; // "Hi, username"
     [SerializeField] private TMP_Text highscoreText; // "Your highscore: X"
 
-    [Header("Leaderboard")] // inspector heading
-    [SerializeField] private TMP_Text leaderboardText; // old text leaderboard, no longer used (the new one builds itself)
-
     private FirebaseAuth auth; // Firebase login system
     private DatabaseReference db; // root of the database
     private GuestNamePrompt guestPrompt; // pop-up that asks guests for a name
-    private LeaderboardView leaderboard; // the new leaderboard screen
+    private LeaderboardView leaderboard; // the leaderboard screen (built in code)
 
     private void Start() // runs once when the scene opens
     {
@@ -44,12 +41,11 @@ public class AuthManager : MonoBehaviour
         {
             if (task.Result != DependencyStatus.Available) // Firebase failed to start
             {
-                print("Firebase error: " + task.Result); // log the problem
+                Debug.LogWarning("Firebase error: " + task.Result); // log the problem
                 return; // stop here
             }
             auth = FirebaseAuth.DefaultInstance; // get the login system
             db = FirebaseDatabase.GetInstance(databaseUrl).RootReference; // connect to the database
-            print("Firebase ready"); // log for testing
 
             if (auth.CurrentUser != null && auth.CurrentUser.IsAnonymous && !UIManager.loggedIn) // guest left over from last time
             {
@@ -83,19 +79,18 @@ public class AuthManager : MonoBehaviour
             if (task.IsFaulted || task.IsCanceled) // sign up failed
             {
                 signUpMessage.text = GetAuthErrorMessage(task.Exception); // show a specific error
-                print(task.Exception); // log the real error
+                Debug.LogWarning(task.Exception); // log the real error
                 return; // stop here
             }
 
             string uid = task.Result.User.UserId; // the new player's ID
-            WriteProfile(uid, username, false, () => // save username, highscore 0
+            WriteProfile(uid, username, () => // save username, highscore 0
             {
                 UIManager.isGuest = false; // real account, not a guest
                 signUpMessage.text = ""; // clear message
                 uiManager.ShowHome(); // go to home page
                 welcomeText.text = "Hi, " + username; // show username
                 highscoreText.text = "Your highscore: 0"; // new player has 0
-                print("Signed up: " + username); // log for testing
             });
         });
     }
@@ -113,7 +108,7 @@ public class AuthManager : MonoBehaviour
             if (task.IsFaulted || task.IsCanceled) // login failed
             {
                 loginMessage.text = GetAuthErrorMessage(task.Exception); // show a specific error
-                print(task.Exception); // log the real error
+                Debug.LogWarning(task.Exception); // log the real error
                 return; // stop here
             }
 
@@ -121,7 +116,6 @@ public class AuthManager : MonoBehaviour
             loginMessage.text = ""; // clear message
             uiManager.ShowHome(); // go to home page
             LoadHomeData(); // fetch username and highscore
-            print("Logged in"); // log for testing
         });
     }
 
@@ -140,7 +134,7 @@ public class AuthManager : MonoBehaviour
             if (task.IsFaulted || task.IsCanceled) // guest sign in failed
             {
                 landingMessage.text = GetAuthErrorMessage(task.Exception); // show a specific error
-                print(task.Exception); // log the real error
+                Debug.LogWarning(task.Exception); // log the real error
                 return; // stop here
             }
 
@@ -149,7 +143,6 @@ public class AuthManager : MonoBehaviour
             landingMessage.text = ""; // clear message
             uiManager.ShowHome(); // go to home page
             LoadHomeData(); // show the guest greeting
-            print("Playing as guest: " + guestName); // log for testing
         });
     }
 
@@ -177,21 +170,19 @@ public class AuthManager : MonoBehaviour
         UIManager.guestName = "Guest"; // forget the guest name
         if (leaderboard != null) leaderboard.Hide(); // close the leaderboard if open
         uiManager.ShowLanding(); // back to the landing page
-        print("Logged out"); // log for testing
     }
 
-    private void WriteProfile(string uid, string username, bool guest, System.Action done) // saves name, keeps any old highscore
+    private void WriteProfile(string uid, string username, System.Action done) // saves the username, keeps any old highscore
     {
         DatabaseReference userRef = db.Child("users").Child(uid); // this player's entry
         userRef.GetValueAsync().ContinueWithOnMainThread(readTask => // check if they already have a highscore
         {
             Dictionary<string, object> data = new Dictionary<string, object>(); // fields to save
             data["username"] = username; // name shown on the leaderboard
-            data["isGuest"] = guest; // guest or real account
             if (readTask.IsFaulted || readTask.Result.Child("highscore").Value == null) data["highscore"] = 0; // new player starts at 0
-            userRef.UpdateChildrenAsync(data).ContinueWithOnMainThread(writeTask => // save without wiping the photo
+            userRef.UpdateChildrenAsync(data).ContinueWithOnMainThread(writeTask => // save without wiping an existing highscore
             {
-                if (writeTask.IsFaulted) print(writeTask.Exception); // log the real error
+                if (writeTask.IsFaulted) Debug.LogWarning(writeTask.Exception); // log the real error
                 done(); // carry on
             });
         });
@@ -212,7 +203,7 @@ public class AuthManager : MonoBehaviour
             if (task.IsFaulted) // read failed
             {
                 highscoreText.text = "Couldn't load your highscore"; // tell the player
-                print(task.Exception); // log the real error
+                Debug.LogWarning(task.Exception); // log the real error
                 return; // stop here
             }
 
@@ -246,6 +237,7 @@ public class AuthManager : MonoBehaviour
             case AuthError.MissingPassword: return "Enter your password."; // password empty
             case AuthError.WrongPassword: return "Wrong email or password."; // wrong password
             case AuthError.UserNotFound: return "Wrong email or password."; // no such account
+            case AuthError.Failure: return "Wrong email or password."; // the Editor reports wrong logins as an internal error
             case AuthError.NetworkRequestFailed: return "No connection. Check your internet and try again."; // offline
             case AuthError.OperationNotAllowed: return "Guest/email login isn't switched on in Firebase."; // provider disabled
             default: return "Something went wrong. Try again."; // anything else

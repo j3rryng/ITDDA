@@ -6,8 +6,9 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Full-screen leaderboard for Realtime Database. Solid beige page, columns: Rank / Username / Score.
-/// 1st = gold, 2nd = silver, 3rd = bronze, everyone else = maroon. Created in code by AuthManager.
+/// Full-screen leaderboard for the Realtime Database, built in code by AuthManager.
+/// Columns: Rank / Username / Score. 1st = gold, 2nd = silver, 3rd = bronze, everyone else = maroon.
+/// Guests can view it but are not ranked.
 /// </summary>
 public class LeaderboardView : MonoBehaviour
 {
@@ -28,9 +29,9 @@ public class LeaderboardView : MonoBehaviour
 
     class Entry
     {
-        public string uid, name, photo;
+        public string uid, name;
         public long score;
-        public bool guest;
+        public bool guest; // only set for the viewer's own card, never read from the database
         public int rank;
     }
 
@@ -166,7 +167,7 @@ public class LeaderboardView : MonoBehaviour
 
         if (isGuest) // guests only look: nothing about them is read or saved
         {
-            LoadTop(new Entry { uid = myUid, name = guestName, photo = "", guest = true });
+            LoadTop(new Entry { uid = myUid, name = guestName, guest = true });
             return;
         }
 
@@ -174,49 +175,46 @@ public class LeaderboardView : MonoBehaviour
         {
             if (this == null) return;
             Entry me = (!meTask.IsFaulted && meTask.Result.Exists) ? Parse(meTask.Result)
-                       : new Entry { uid = myUid, name = "Player", photo = "" };
+                       : new Entry { uid = myUid, name = "Player" };
             LoadTop(me);
         });
     }
 
     void LoadTop(Entry me)
     {
+        db.Child("users").OrderByChild("highscore").LimitToLast(TopCount).GetValueAsync().ContinueWithOnMainThread(topTask =>
         {
-
-            db.Child("users").OrderByChild("highscore").LimitToLast(TopCount).GetValueAsync().ContinueWithOnMainThread(topTask =>
+            loading = false;
+            if (this == null) return;
+            ClearRows();
+            if (topTask.IsFaulted)
             {
-                loading = false;
-                if (this == null) return;
-                ClearRows();
-                if (topTask.IsFaulted)
-                {
-                    Debug.LogWarning(topTask.Exception);
-                    string why = topTask.Exception != null ? topTask.Exception.GetBaseException().Message : "";
-                    if (why.Length > 140) why = why.Substring(0, 140);
-                    AddInfo("Couldn't load the leaderboard.\n" + why);
-                    return;
-                }
+                Debug.LogWarning(topTask.Exception);
+                string why = topTask.Exception != null ? topTask.Exception.GetBaseException().Message : "";
+                if (why.Length > 140) why = why.Substring(0, 140);
+                AddInfo("Couldn't load the leaderboard.\n" + why);
+                return;
+            }
 
-                var list = new List<Entry>();
-                foreach (DataSnapshot child in topTask.Result.Children)
-                {
-                    Entry entry = Parse(child);
-                    if (entry.score > 0 && !entry.guest) list.Add(entry); // old guest data is never shown
-                }
-                list.Sort((a, b) => b.score.CompareTo(a.score));
-                for (int i = 0; i < list.Count; i++)
-                    list[i].rank = (i > 0 && list[i].score == list[i - 1].score) ? list[i - 1].rank : i + 1;
+            var list = new List<Entry>();
+            foreach (DataSnapshot child in topTask.Result.Children)
+            {
+                Entry entry = Parse(child);
+                if (entry.score > 0) list.Add(entry); // only players who have scored
+            }
+            list.Sort((a, b) => b.score.CompareTo(a.score));
+            for (int i = 0; i < list.Count; i++)
+                list[i].rank = (i > 0 && list[i].score == list[i - 1].score) ? list[i - 1].rank : i + 1;
 
-                if (list.Count == 0) AddInfo("No scores yet. Be the first!");
-                int myRank = 0;
-                foreach (Entry entry in list)
-                {
-                    AddRow(entry, entry.uid == myUid);
-                    if (entry.uid == myUid) myRank = entry.rank;
-                }
-                UpdateMeCard(me, myRank);
-            });
-        }
+            if (list.Count == 0) AddInfo("No scores yet. Be the first!");
+            int myRank = 0;
+            foreach (Entry entry in list)
+            {
+                AddRow(entry, entry.uid == myUid);
+                if (entry.uid == myUid) myRank = entry.rank;
+            }
+            UpdateMeCard(me, myRank);
+        });
     }
 
     static Entry Parse(DataSnapshot s)
@@ -226,15 +224,13 @@ public class LeaderboardView : MonoBehaviour
         {
             uid = s.Key,
             name = (s.Child("username").Value as string) ?? "Player",
-            photo = (s.Child("photo").Value as string) ?? "",
-            score = score == null ? 0 : Convert.ToInt64(score),
-            guest = s.Child("isGuest").Value is bool && (bool)s.Child("isGuest").Value
+            score = score == null ? 0 : Convert.ToInt64(score)
         };
     }
 
     void UpdateMeCard(Entry me, int rank)
     {
-        meAvatar.Set(me.name, me.photo, UIKit.Cream);
+        meAvatar.Set(me.name, UIKit.Cream);
         meName.text = me.name;
         if (me.guest) // guests aren't ranked
         {
@@ -281,7 +277,7 @@ public class LeaderboardView : MonoBehaviour
         UIKit.Stretch(rl.rectTransform);
 
         var av = AvatarView.Create(row.transform, AvatarW);
-        av.Set(p.name, p.photo, UIKit.WithAlpha(text, 0.35f));
+        av.Set(p.name, UIKit.WithAlpha(text, 0.35f));
 
         var name = UIKit.MakeText(row.transform, p.name + (mine ? " (You)" : ""), 40, text, FontStyle.Bold);
         name.resizeTextForBestFit = true; name.resizeTextMinSize = 24; name.resizeTextMaxSize = 40;

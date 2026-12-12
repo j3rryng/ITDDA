@@ -2,7 +2,6 @@ using System.Collections;
 using UnityEngine; 
 using UnityEngine.SceneManagement; 
 using UnityEngine.UI; 
-using TMPro; 
 
 public class UIManager : MonoBehaviour 
 {
@@ -10,10 +9,8 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject loginPanel; // login form page
     [SerializeField] private GameObject signUpPanel; // sign up form page
     [SerializeField] private GameObject homePanel; // home page with Play Now
-    [SerializeField] private TMP_Text highscoreText; // "Your highscore" text on home page
+    [SerializeField] private GameObject instructionsPanel; // how to play page
     [SerializeField] private string arSceneName = "ARScene"; // name of the AR scene to load
-    [SerializeField] private GameObject leaderboardPanel; // old leaderboard panel (new one builds itself)
-    [SerializeField] private GameObject instructionsPanel; // 
     [SerializeField] private float fadeTime = 0.25f; // how long a panel takes to fade in
     [SerializeField] private bool solidBackground = true; // paint every page one solid colour
     [SerializeField] private Color pageColor = new Color(0.973f, 0.878f, 0.722f, 1f); // beige F8E0B8
@@ -26,7 +23,7 @@ public class UIManager : MonoBehaviour
     {
         if (!solidBackground) return; // option turned off
         PaintBackdrop(); // solid colour behind everything
-        foreach (GameObject panel in new[] { landingPanel, loginPanel, signUpPanel, homePanel, leaderboardPanel, instructionsPanel }) // every page
+        foreach (GameObject panel in new[] { landingPanel, loginPanel, signUpPanel, homePanel, instructionsPanel }) // every page
         {
             if (panel == null) continue; // skip empty slots
             Image img = panel.GetComponent<Image>(); // the page's own background, if it has one
@@ -60,7 +57,6 @@ public class UIManager : MonoBehaviour
         loginPanel.SetActive(false); 
         signUpPanel.SetActive(false); 
         homePanel.SetActive(false); 
-        if (leaderboardPanel != null) leaderboardPanel.SetActive(false); 
         instructionsPanel.SetActive(false);  
     }
 
@@ -93,43 +89,31 @@ public class UIManager : MonoBehaviour
     public void ShowLanding() // called by Back buttons
     {
         ShowPanel(landingPanel); // show landing
-        print("Showing landing panel"); // log for testing
     }
 
     public void ShowLogin() // called by the Login button on landing
     {
         ShowPanel(loginPanel); // show login
-        print("Showing login panel"); // log for testing
     }
 
     public void ShowSignUp() // called by the Sign Up button on landing
     {
         ShowPanel(signUpPanel); // show sign up
-        print("Showing sign up panel"); // log for testing
     }
 
     public void ShowHome() // call this after login or sign up succeeds
     {
         loggedIn = true; // remember the player is logged in
         ShowPanel(homePanel); // show home
-        print("Showing home panel"); // log for testing
     }
 
-    public void ShowLeaderboard() // old leaderboard panel, kept so nothing breaks
-    {
-        ShowPanel(leaderboardPanel); // show leaderboard
-        print("Showing leaderboard panel"); // log for testing
-    }
-
-    public void ShowInstructions() 
+    public void ShowInstructions() // called by the Instructions button on home
     {
         ShowPanel(instructionsPanel); // show instructions
-        print("Showing instructions panel"); // log for testing
     }
 
-    public void PlayNow()
+    public void PlayNow() // called by the Play Now button on home
     {
-        print("Loading AR scene"); // log for testing
         SceneManager.LoadScene(arSceneName); // switch to the AR scene
     }
 }

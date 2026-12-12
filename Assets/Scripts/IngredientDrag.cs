@@ -28,18 +28,18 @@ public class IngredientDrag : MonoBehaviour // drag ingredients from trays into 
 
     private void TryGrab(Vector2 screenPos) // checks if the finger pressed a tray
     {
-        if (!gameManager.IsPlaying) { print("Drag blocked: round not started"); return; } // only drag during the round
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) { print("Drag blocked: pressed on UI"); return; } // ignore presses on UI
+        if (!gameManager.IsPlaying) return; // only drag during the round
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return; // ignore presses on UI
 
         Ray ray = arCamera.ScreenPointToRay(screenPos); // ray from the finger into the scene
-        if (!Physics.Raycast(ray, out RaycastHit hit)) { print("Drag blocked: ray hit nothing"); return; } // nothing hit
-        if (!hit.collider.CompareTag("Ingredient")) { print("Drag blocked: not tagged Ingredient"); return; } // only trays
+        if (!Physics.Raycast(ray, out RaycastHit hit)) return; // nothing hit
+        if (!hit.collider.CompareTag("Ingredient")) return; // only trays
 
         IngredientTray tray = hit.collider.GetComponentInParent<IngredientTray>(); // get the tray's info
-        if (tray == null || tray.DragPiece == null) { print("Drag blocked: tray not set up"); return; } // tray not set up
+        if (tray == null || tray.DragPiece == null) return; // tray not set up
 
         GameObject bowlObject = GameObject.FindWithTag("Bowl"); // look for the bowl by tag
-        if (bowlObject == null) { print("Drag blocked: no object tagged Bowl"); return; } // no bowl
+        if (bowlObject == null) return; // no bowl
         bowl = bowlObject.transform; // remember it
 
         ARTrackedImage image = tray.GetComponentInParent<ARTrackedImage>(); // the tracked poster this tray sits on
@@ -50,7 +50,6 @@ public class IngredientDrag : MonoBehaviour // drag ingredients from trays into 
         pieceStartPos = heldPiece.transform.localPosition; // remember where it started
         heldPiece.SetActive(true); // show the drag piece
         MovePiece(screenPos); // place it under the finger straight away
-        print("Grabbed ingredient " + tray.IngredientIndex); // log for testing
     }
 
     private void MovePiece(Vector2 screenPos) // moves the piece under the finger
@@ -61,10 +60,6 @@ public class IngredientDrag : MonoBehaviour // drag ingredients from trays into 
         {
             heldPiece.transform.position = ray.GetPoint(distance); // move the piece there
         }
-        else // ray didn't hit the surface
-        {
-            print("Drag plane missed"); // log for testing
-        }
     }
 
     private void Drop() // called when the finger lets go
@@ -74,11 +69,6 @@ public class IngredientDrag : MonoBehaviour // drag ingredients from trays into 
         if (flatOffset.magnitude <= dropRadius) // close enough to the bowl
         {
             gameManager.AddIngredient(heldTray.IngredientIndex); // add the topping
-            print("Dropped in bowl"); // log for testing
-        }
-        else // missed the bowl
-        {
-            print("Missed the bowl, distance: " + flatOffset.magnitude); // log how far it was
         }
 
         heldPiece.transform.localPosition = pieceStartPos; // put the piece back on the tray

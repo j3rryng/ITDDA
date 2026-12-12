@@ -1,6 +1,6 @@
 # Chill Lah! — AR Dessert-Building Game
 
-*based on Singapore Heritage Brand Mei Heong Yuen Dessert · ITD / DDA Assignment*
+*based on Singapore Heritage Brand Mei Heong Yuen Dessert · ITD / DDA Assignment · By Jerah*
 
 Chill Lah! is a fast-paced augmented reality game. Scan the Chill Lah! logo on a flat table and a 3D dessert tray appears on it. Read the order, drag the right ingredients into the bowl, and serve as many correct desserts as you can before the 60-second timer runs out. Scores are saved to Firebase and shown on an in-app leaderboard and a live web leaderboard.
 
